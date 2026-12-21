@@ -4,4 +4,6 @@ dist/
 .env.local
 *.log
 coverage/
+.models/
+backend/.models/
 .DS_Store

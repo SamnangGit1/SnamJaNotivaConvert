@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: snamjanotiva-backend
+    runtime: node
+    rootDir: .
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && python3 -m pip install -r backend/requirements.txt && python3 backend/scripts/warm_bg_model.py && pnpm --filter backend build
+    startCommand: pnpm --filter backend start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: CORS_ORIGIN
+        value: https://snamjanotivaconvert.vercel.app

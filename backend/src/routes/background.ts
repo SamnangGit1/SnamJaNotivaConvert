@@ -2,12 +2,19 @@ import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync } from "fastify";
+import sharp from "sharp";
 
 const execFileAsync = promisify(execFile);
-const BG_SCRIPT = path.resolve(process.cwd(), "scripts", "bg_remove.py");
+const ROUTE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const BG_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/bg_remove.py");
+const BG_HEALTH_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/bg_health.py");
+const BG_WARM_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/warm_bg_model.py");
 const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_IMAGE_PIXELS = 40_000_000;
 
 function extractMultipart(
   body: Buffer,
@@ -53,10 +60,24 @@ function extractMultipart(
 export const backgroundRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/background/health", async () => {
     try {
-      await execFileAsync(PYTHON, ["-c", "import rembg"], { timeout: 15000 });
-      return { available: true, model: "u2net", license: "Apache-2.0 / MIT" };
-    } catch {
-      return { available: false, model: null };
+      const { stdout } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      return JSON.parse(stdout.trim()) as {
+        available: boolean;
+        dependenciesInstalled: boolean;
+        model: string;
+        modelFileAvailable: boolean;
+        modelFileBytes?: number;
+        error?: string | null;
+      };
+    } catch (err) {
+      app.log.error(err, "Background model health check failed");
+      return {
+        available: false,
+        dependenciesInstalled: false,
+        model: process.env.NOTIVA_BG_MODEL ?? "u2netp",
+        modelFileAvailable: false,
+        error: "Background removal dependencies could not be loaded by the configured Python runtime.",
+      };
     }
   });
 
@@ -73,6 +94,47 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
     if (!file || file.length === 0) {
       return reply.code(400).send({ error: "No image uploaded" });
     }
+    if (file.length > MAX_UPLOAD_BYTES) {
+      return reply.code(413).send({ error: "Image is too large. Please upload an image under 20 MB." });
+    }
+
+    try {
+      const metadata = await sharp(file, { limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
+      if (!metadata.width || !metadata.height || !["png", "jpeg", "webp"].includes(metadata.format ?? "")) {
+        return reply.code(422).send({ error: "Please upload a valid PNG, JPG, JPEG, or WEBP image." });
+      }
+      if (metadata.width * metadata.height > MAX_IMAGE_PIXELS) {
+        return reply.code(413).send({ error: "Image dimensions are too large. Please use an image under 40 megapixels." });
+      }
+    } catch {
+      return reply.code(422).send({ error: "The uploaded file is not a readable PNG, JPG, JPEG, or WEBP image." });
+    }
+
+    try {
+      const { stdout } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      const status = JSON.parse(stdout.trim()) as {
+        available: boolean;
+        dependenciesInstalled: boolean;
+        modelFileAvailable: boolean;
+        error?: string;
+      };
+      if (!status.dependenciesInstalled) {
+        return reply.code(503).send({ error: status.error ?? "Background removal dependencies are not installed on the processing server." });
+      }
+      if (!status.modelFileAvailable) {
+        // Keeps local development working and recovers services whose build did
+        // not persist the model cache. Render's Blueprint preloads this at build.
+        await execFileAsync(PYTHON, [BG_WARM_SCRIPT], { timeout: 60000 });
+      }
+    } catch (err) {
+      app.log.error(err, "Background model unavailable");
+      const timedOut = err instanceof Error && /timed out|SIGTERM|killed/i.test(err.message);
+      return reply.code(timedOut ? 504 : 503).send({
+        error: timedOut
+          ? "Background model setup took too long on the processing server. Please retry shortly."
+          : "Background removal dependencies or model weights are unavailable on the processing server.",
+      });
+    }
 
     const outFormat = ["png", "webp", "jpg", "jpeg"].includes(format) ? format : "png";
     const dir = await mkdtemp(path.join(tmpdir(), "notiva-bg-"));
@@ -86,7 +148,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
         timeout: 120000,
       });
       const outBuf = await readFile(outPath);
-      const baseName = (filename || "image").replace(/\.[^.]+$/, "");
+      const baseName = path.basename(filename || "image").replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
       const mime =
         outFormat === "webp"
           ? "image/webp"

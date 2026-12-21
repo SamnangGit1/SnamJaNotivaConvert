@@ -1,0 +1,9 @@
+"""Download and load the configured rembg model during Render's build."""
+
+from bg_runtime import MODEL_NAME, MODEL_PATH, load_session
+
+
+load_session()
+if not MODEL_PATH.is_file():
+    raise RuntimeError(f"Model session loaded but weights are missing: {MODEL_PATH}")
+print(f"Ready: {MODEL_NAME} ({MODEL_PATH.stat().st_size} bytes) at {MODEL_PATH}")

@@ -19,6 +19,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const isDev = env.NODE_ENV === "development";
 
   const app = Fastify({
+    bodyLimit: 22 * 1024 * 1024,
     logger:
       env.NODE_ENV === "test"
         ? false

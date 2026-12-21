@@ -26,6 +26,7 @@ const MAX_HISTORY = 30;
 
 export function BackgroundRemover() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const requestInFlightRef = useRef(false);
   const workCanvasRef = useRef<HTMLCanvasElement>(null);
   const origCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const aiSnapshotRef = useRef<ImageData | null>(null);
@@ -54,6 +55,16 @@ export function BackgroundRemover() {
 
   const onSelectFile = (f: File | undefined) => {
     if (!f) return;
+    const extension = f.name.toLowerCase().split(".").pop();
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowedTypes.includes(f.type) && !["png", "jpg", "jpeg", "webp"].includes(extension ?? "")) {
+      setError("Please select a PNG, JPG, JPEG, or WEBP image.");
+      return;
+    }
+    if (f.size > 20 * 1024 * 1024) {
+      setError("Image is too large. Please upload an image under 20 MB.");
+      return;
+    }
     setFile(f);
     const url = URL.createObjectURL(f);
     setOriginalUrl(url);
@@ -136,18 +147,31 @@ export function BackgroundRemover() {
   }, [resultUrl, undo, redo]);
 
   const removeBackground = async () => {
-    if (!file) return;
+    if (!file || requestInFlightRef.current) return;
+    requestInFlightRef.current = true;
     setBusy(true);
     setError("");
     try {
       const form = new FormData();
       form.append("file", file);
       form.append("format", "png");
-      const res = await fetch(apiUrl("/api/background/remove"), { method: "POST", body: form });
+      let res: Response;
+      try {
+        res = await fetch(apiUrl("/api/background/remove"), { method: "POST", body: form });
+      } catch {
+        throw new Error("Cannot reach the background processing service. Please try again shortly.");
+      }
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Background removal failed");
+        const statusMessage = res.status === 413
+          ? "This image is too large for the processing service. Please use an image under 20 MB."
+          : res.status === 422 || res.status === 400
+            ? "Please upload a valid PNG, JPG, JPEG, or WEBP image."
+            : data.error ?? `Background removal failed (HTTP ${res.status}). Please try again later.`;
+        throw new Error(data.error || statusMessage);
       }
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!contentType.startsWith("image/")) throw new Error("The processing service returned an invalid image result.");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       setResultUrl(url);
@@ -171,6 +195,7 @@ export function BackgroundRemover() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Background removal failed");
     } finally {
+      requestInFlightRef.current = false;
       setBusy(false);
     }
   };

@@ -1,8 +1,8 @@
 import io
-import os
 import sys
 from PIL import Image
-from rembg import new_session, remove
+from bg_runtime import load_session
+from rembg import remove
 
 _SESSION = None
 
@@ -10,7 +10,7 @@ _SESSION = None
 def get_session():
     global _SESSION
     if _SESSION is None:
-        _SESSION = new_session(os.environ.get("NOTIVA_BG_MODEL", "u2netp"))
+        _SESSION = load_session()
     return _SESSION
 
 
