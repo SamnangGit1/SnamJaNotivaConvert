@@ -340,7 +340,7 @@ export function BackgroundRemover() {
             </p>
             <h2 className="mt-1 text-2xl font-bold text-ink">Remove Image Background</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Powered locally by U²-Net AI. Upload PNG, JPG, or WEBP and refine with Erase & Restore brushes.
+              Fast AI background removal. Upload PNG, JPG, or WEBP and refine with Erase & Restore brushes.
             </p>
           </div>
           {file && (
@@ -393,7 +393,7 @@ export function BackgroundRemover() {
                 <span className="text-slate-400">({formatBytes(file.size)})</span>
               </div>
               <Button disabled={busy} onClick={() => void removeBackground()}>
-                <Sparkles size={15} /> {busy ? "Removing background…" : "Remove Background"}
+                {busy ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <Sparkles size={15} />} {busy ? "Removing… please wait" : "Remove Background"}
               </Button>
             </div>
 

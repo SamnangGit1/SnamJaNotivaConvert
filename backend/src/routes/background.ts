@@ -83,7 +83,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
     try {
       await writeFile(inPath, file);
       await execFileAsync(PYTHON, [BG_SCRIPT, inPath, outPath, outFormat, /^#[0-9a-f]{6}$/i.test(bgColor) ? bgColor : "#ffffff"], {
-        timeout: 300000,
+        timeout: 120000,
       });
       const outBuf = await readFile(outPath);
       const baseName = (filename || "image").replace(/\.[^.]+$/, "");
@@ -102,8 +102,11 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
       app.log.error(err, "Background removal failed");
       const message = err instanceof Error ? err.message : "unknown processing error";
       const unavailable = /ENOENT|No module named|No such file/i.test(message);
-      return reply.code(unavailable ? 503 : 500).send({ error: unavailable
+      const timedOut = /timed out|SIGTERM|killed/i.test(message);
+      return reply.code(unavailable ? 503 : timedOut ? 504 : 500).send({ error: unavailable
         ? "Background removal is not installed on this server. Install backend/requirements.txt and restart the service."
+        : timedOut
+          ? "Background removal took too long on this server. Please retry with a smaller image."
         : "Background removal failed while processing this image. Please try a PNG, JPG, or WEBP image." });
     } finally {
       await rm(dir, { recursive: true, force: true });

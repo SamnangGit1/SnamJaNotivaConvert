@@ -171,7 +171,7 @@ function App() {
     finally { setBusy(false); }
   };
 
-  const christmasEnabled = true;
+  const christmasEnabled = theme === "christmas";
   const themeClass =
     theme === "christmas"
       ? "theme-christmas-light"
@@ -182,7 +182,7 @@ function App() {
   return (
     <div
       data-theme={theme}
-      className={`app-shell min-h-screen overflow-hidden text-ink transition-colors duration-300 ${themeClass} ${!animationsEnabled ? "no-animations" : ""}`}
+      className={`app-shell flex min-h-screen flex-col overflow-x-hidden text-ink transition-colors duration-300 ${themeClass} ${!animationsEnabled ? "no-animations" : ""}`}
     >
       <SnowfallEffect active={christmasEnabled} animate={animationsEnabled} />
       <ChristmasLights active={christmasEnabled} />
@@ -288,7 +288,7 @@ function App() {
         {mobileNavOpen && <nav className="mx-auto grid max-w-7xl gap-1 border-t border-slate-200/70 bg-white/95 px-4 py-3 sm:px-8 md:hidden" aria-label="Mobile navigation">{([ ["converter", "File Converter"], ["background", "Background Remover"], ["voice", "Voice Tools"] ] as const).map(([page, label]) => <button key={page} type="button" onClick={() => { setActivePage(page); setMobileNavOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`rounded-xl px-4 py-3 text-left text-sm font-semibold ${activePage === page ? "bg-brand/10 text-brand" : "text-slate-700"}`}>{label}</button>)}</nav>}
       </header>
 
-      <main id="home">
+      <main id="home" className="flex-1">
         {activePage === "converter" && (
           <>
             <section className="hero-grid relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-20 lg:grid-cols-[1.04fr_.96fr] lg:gap-14 lg:px-12 lg:pb-24 lg:pt-24">

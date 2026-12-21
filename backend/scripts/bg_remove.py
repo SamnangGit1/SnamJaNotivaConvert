@@ -1,4 +1,5 @@
 import io
+import os
 import sys
 from PIL import Image
 from rembg import new_session, remove
@@ -9,7 +10,7 @@ _SESSION = None
 def get_session():
     global _SESSION
     if _SESSION is None:
-        _SESSION = new_session("u2net")
+        _SESSION = new_session(os.environ.get("NOTIVA_BG_MODEL", "u2netp"))
     return _SESSION
 
 
@@ -23,11 +24,19 @@ def main() -> None:
     out_format = sys.argv[3].lower() if len(sys.argv) > 3 else "png"
     bg_hex = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else "#ffffff"
 
-    with open(input_path, "rb") as f:
-        input_bytes = f.read()
+    with Image.open(input_path) as source:
+        source = source.convert("RGB")
+        original_size = source.size
+        # Keep CPU inference responsive on small hosted instances. The alpha
+        # result is scaled back to the upload dimensions below.
+        source.thumbnail((512, 512), Image.Resampling.LANCZOS)
+        prepared = io.BytesIO()
+        source.save(prepared, format="PNG", optimize=True)
 
-    result_bytes = remove(input_bytes, session=get_session())
+    result_bytes = remove(prepared.getvalue(), session=get_session(), alpha_matting=False)
     img = Image.open(io.BytesIO(result_bytes)).convert("RGBA")
+    if img.size != original_size:
+        img = img.resize(original_size, Image.Resampling.LANCZOS)
 
     if out_format in ("jpg", "jpeg"):
         bg = Image.new("RGBA", img.size, bg_hex)
