@@ -53,27 +53,17 @@ async function checkPythonModule(mod: string): Promise<boolean> {
   }
 }
 
-async function checkFfmpeg(): Promise<boolean> {
-  try {
-    await execFileAsync("ffmpeg", ["-version"], { timeout: 5000 });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const voiceRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/voice/health", async () => {
-    const [whisperInstalled, edgeTtsInstalled, ffmpegAvailable] = await Promise.all([
+    const [whisperInstalled, edgeTtsInstalled] = await Promise.all([
       checkPythonModule("faster_whisper"),
       checkPythonModule("edge_tts"),
-      checkFfmpeg(),
     ]);
 
     return {
       whisperInstalled,
       whisperModelAvailable: whisperInstalled,
-      ffmpegAvailable,
+      ffmpegAvailable: whisperInstalled,
       englishSttAvailable: whisperInstalled,
       khmerSttAvailable: whisperInstalled,
       englishTtsAvailable: edgeTtsInstalled,

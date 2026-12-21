@@ -188,9 +188,9 @@ function App() {
       <ChristmasLights active={christmasEnabled} />
       <header className="relative z-10 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-8 lg:px-12">
-          <a href="#home" className="flex items-center gap-2.5" aria-label="Notiva Convert home">
+          <a href="#home" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="Notiva Convert home">
             <img src="/notiva-logo.png" alt="Notiva Convert" className="size-9 rounded-xl object-contain shadow-md" />
-            <span className="text-[18px] font-extrabold tracking-[-0.5px] sm:text-[21px]">
+            <span className="whitespace-nowrap text-[12px] font-extrabold tracking-[-0.5px] sm:text-[21px]">
               <span className="font-khmer">ស្នាមចារ</span> <span className="text-brand">Notiva Convert</span>
             </span>
           </a>
@@ -231,7 +231,7 @@ function App() {
                 aria-label="Appearance"
               >
                 <Palette size={14} className="text-brand" />
-                <span>Appearance</span>
+                <span className="hidden sm:inline">Appearance</span>
                 <ChevronDown size={13} />
               </button>
               {appearanceOpen && (
@@ -280,12 +280,12 @@ function App() {
             <Button variant="secondary" size="sm" className="hidden sm:inline-flex">
               Sign in <ArrowRight size={14} />
             </Button>
-          <Button variant="ghost" size="icon" className="md:hidden" aria-label={mobileNavOpen ? "Close menu" : "Open menu"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>
+            <Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label={mobileNavOpen ? "Close menu" : "Open menu"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>
               <Menu size={20} />
             </Button>
           </div>
-        {mobileNavOpen && <nav className="grid gap-1 border-t border-slate-200/70 bg-white/95 px-4 py-3 md:hidden" aria-label="Mobile navigation">{([ ["converter", "File Converter"], ["background", "Background Remover"], ["voice", "Voice Tools"] ] as const).map(([page, label]) => <button key={page} type="button" onClick={() => { setActivePage(page); setMobileNavOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`rounded-xl px-4 py-3 text-left text-sm font-semibold ${activePage === page ? "bg-brand/10 text-brand" : "text-slate-700"}`}>{label}</button>)}</nav>}
         </div>
+        {mobileNavOpen && <nav className="mx-auto grid max-w-7xl gap-1 border-t border-slate-200/70 bg-white/95 px-4 py-3 sm:px-8 md:hidden" aria-label="Mobile navigation">{([ ["converter", "File Converter"], ["background", "Background Remover"], ["voice", "Voice Tools"] ] as const).map(([page, label]) => <button key={page} type="button" onClick={() => { setActivePage(page); setMobileNavOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`rounded-xl px-4 py-3 text-left text-sm font-semibold ${activePage === page ? "bg-brand/10 text-brand" : "text-slate-700"}`}>{label}</button>)}</nav>}
       </header>
 
       <main id="home">
@@ -483,11 +483,24 @@ function App() {
         )}
 
         {activePage === "voice" && (
-          <section className="mx-auto grid max-w-7xl gap-5 px-5 py-12 sm:px-8 lg:grid-cols-2 lg:px-12" id="voice-tools">
-          <Card className="p-6"><p className="section-kicker">VOICE TOOLS</p><h2 className="mt-2 text-xl font-bold">Speech to Text</h2>
+          <section className="mx-auto grid max-w-7xl min-w-0 grid-cols-1 gap-5 px-5 py-12 sm:px-8 lg:grid-cols-2 lg:px-12" id="voice-tools">
+          <Card className="min-w-0 p-6"><p className="section-kicker">VOICE TOOLS</p><h2 className="mt-2 text-xl font-bold">Speech to Text</h2>
             <div className="mt-4 flex flex-wrap gap-3"><select aria-label="Recognition language" value={voiceLang} onChange={e=>setVoiceLang(e.target.value)} className="rounded-lg border px-3 py-2 text-xs font-medium"><option value="km">🇰🇭 Khmer</option><option value="en">🇬🇧 English</option><option value="auto">🌐 Auto Detect</option></select>
-              <Button disabled={!files.length || sttBusy} onClick={()=>void transcribe()}>{sttBusy ? "Transcribing…" : "Transcribe"}</Button>
-              <Button variant="secondary" disabled={sttBusy || recording || voiceLang === "km"} onClick={async()=>{
+              <Button disabled={!files.length || sttBusy || recording} onClick={()=>void transcribe()}>{sttBusy ? "Transcribing…" : "Transcribe file"}</Button>
+              <Button variant="secondary" disabled={sttBusy || recording} onClick={async()=>{
+                if (voiceLang === "km") {
+                  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError("This browser cannot record audio. Try Chrome or Edge and allow microphone access."); return; }
+                  try {
+                    setError(""); setResult("");
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const mr = new MediaRecorder(stream);
+                    recorder.current = mr; recorded.current = [];
+                    mr.ondataavailable = (event) => { if (event.data.size) recorded.current.push(event.data); };
+                    mr.onerror = () => { stream.getTracks().forEach((track) => track.stop()); setRecording(false); setError("Audio recording failed. Please try again."); };
+                    mr.onstop = () => { stream.getTracks().forEach((track) => track.stop()); void transcribe(new Blob(recorded.current, { type: mr.mimeType || "audio/webm" })); };
+                    mr.start(); setRecording(true); return;
+                  } catch (e) { setError(e instanceof Error ? e.message : "Microphone unavailable"); return; }
+                }
                 const SR = (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }).SpeechRecognition
                   ?? (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
                 if (SR) {
@@ -509,9 +522,9 @@ function App() {
                 try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(stream);recorder.current=mr;recorded.current=[];mr.ondataavailable=e=>recorded.current.push(e.data);mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());void transcribe(new Blob(recorded.current,{type:mr.mimeType}));};mr.start();setRecording(true);}catch(e){setError(e instanceof Error?e.message:"Microphone unavailable");}
               }}>{recording?"Listening…":voiceLang === "km" ? "Record Khmer (server)" : "Record"}</Button>
               {recording && <Button variant="secondary" onClick={()=>{setRecording(false);recorder.current?.stop();}}>Stop & transcribe</Button>}
-            </div>{result && !result.startsWith("blob:") && <><textarea value={result} onChange={e=>setResult(e.target.value)} className="mt-4 min-h-32 w-full rounded-xl border p-3"/><div className="mt-2 flex flex-wrap gap-2"><Button variant="secondary" size="sm" className={`transition ${copied ? "border-emerald-500 bg-emerald-500/15 text-emerald-500" : ""}`} onClick={()=>{void navigator.clipboard.writeText(result); setCopied(true); setTimeout(()=>setCopied(false), 2000);}}>{copied ? <><Check size={14} /> Copied</> : "Copy text"}</Button><Button variant="secondary" size="sm" onClick={() => { const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Transcription</title><style>body{font:12pt Arial,sans-serif;margin:2cm;white-space:pre-wrap}</style></head><body>${result.replace(/[&<>]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))}</body></html>`; const printWindow = window.open("", "_blank"); if (!printWindow) { setError("Allow pop-ups to print or save the transcription as PDF."); return; } printWindow.document.write(doc); printWindow.document.close(); printWindow.focus(); printWindow.print(); }}>Print / Save PDF</Button></div></>}
+            </div>{recording && <p className="mt-3 text-sm font-medium text-brand" role="status">Recording {voiceLang === "km" ? "Khmer" : "English"}. Tap “Stop &amp; transcribe” when you finish.</p>}{sttBusy && <p className="mt-3 text-sm font-medium text-brand" role="status">Transcribing {voiceLang === "km" ? "Khmer" : "English"}. This can take a little longer while the server starts.</p>}{result && !result.startsWith("blob:") && <><textarea value={result} onChange={e=>setResult(e.target.value)} className="mt-4 min-h-32 w-full rounded-xl border p-3"/><div className="mt-2 flex flex-wrap gap-2"><Button variant="secondary" size="sm" className={`transition ${copied ? "border-emerald-500 bg-emerald-500/15 text-emerald-500" : ""}`} onClick={()=>{void navigator.clipboard.writeText(result); setCopied(true); setTimeout(()=>setCopied(false), 2000);}}>{copied ? <><Check size={14} /> Copied</> : "Copy text"}</Button><Button variant="secondary" size="sm" onClick={() => { const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Transcription</title><style>body{font:12pt Arial,sans-serif;margin:2cm;white-space:pre-wrap}</style></head><body>${result.replace(/[&<>]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))}</body></html>`; const printWindow = window.open("", "_blank"); if (!printWindow) { setError("Allow pop-ups to print or save the transcription as PDF."); return; } printWindow.document.write(doc); printWindow.document.close(); printWindow.focus(); printWindow.print(); }}>Print / Save PDF</Button></div></>}
           </Card>
-          <Card className="p-6"><p className="section-kicker">VOICE TOOLS</p><h2 className="mt-2 text-xl font-bold">Text to Speech</h2>
+          <Card className="min-w-0 p-6"><p className="section-kicker">VOICE TOOLS</p><h2 className="mt-2 text-xl font-bold">Text to Speech</h2>
             <textarea value={voiceText} onChange={e=>setVoiceText(e.target.value)} placeholder="Type or paste text to speak…" className="mt-4 min-h-32 w-full rounded-xl border p-3"/>
             <div className="mt-3 flex flex-wrap items-center gap-3"><select value={voiceLang} onChange={e=>setVoiceLang(e.target.value)} className="rounded-lg border px-3 py-2"><option value="km">Khmer · km-KH</option><option value="en">English</option></select><Button disabled={!voiceText.trim() || ttsBusy} onClick={()=>void synthesize()}>{ttsBusy?"Generating…":"Generate Voice"}</Button></div>
             {audioUrl && <div className="mt-4"><audio controls src={audioUrl} /><a className="ml-3 text-sm font-semibold text-brand" href={audioUrl} download="voice.wav">Download</a></div>}

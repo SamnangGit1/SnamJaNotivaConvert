@@ -48,7 +48,11 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   const allowedOrigins = env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
   await app.register(cors, {
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      // Permit the production Vercel project and its preview deployments.
+      const isVercelDeployment = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin ?? "");
+      callback(null, !origin || allowedOrigins.includes(origin) || isVercelDeployment);
+    },
     credentials: true,
   });
 
