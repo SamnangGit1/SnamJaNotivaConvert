@@ -31,6 +31,7 @@ import {
   SnowfallEffect,
 } from "./components/ChristmasDecorations";
 import { formatBytes } from "./lib/utils";
+import { apiUrl } from "./lib/api";
 
 const categories = [
   {
@@ -116,7 +117,7 @@ function App() {
   }, [animationsEnabled]);
 
   useEffect(() => {
-    void fetch("/health").catch(() => {});
+    void fetch(apiUrl("/health")).catch(() => {});
   }, []);
 
   const acceptFiles = (incoming: FileList | File[]) => {
@@ -139,7 +140,7 @@ function App() {
       form.append("file", audio ? new File([audio], "recording.webm", { type: audio.type }) : file!);
       form.append("language", voiceLang);
       // Multipart body parser receives language from this header.
-      const response = await fetch("/api/voice/transcribe", { method: "POST", headers: { "x-voice-language": voiceLang }, body: form });
+      const response = await fetch(apiUrl("/api/voice/transcribe"), { method: "POST", headers: { "x-voice-language": voiceLang }, body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Transcription failed");
       setResult(data.text);
@@ -149,7 +150,7 @@ function App() {
   const synthesize = async () => {
     setTtsBusy(true); setError(""); setAudioUrl("");
     try {
-      const response = await fetch("/api/voice/synthesize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: voiceText, language: voiceLang, speed: 1 }) });
+      const response = await fetch(apiUrl("/api/voice/synthesize"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: voiceText, language: voiceLang, speed: 1 }) });
       if (!response.ok) { const data = await response.json(); throw new Error(data.error ?? "Voice generation failed"); }
       setAudioUrl(URL.createObjectURL(await response.blob()));
     } catch (e) { setError(e instanceof Error ? e.message : "Voice generation failed"); }
@@ -161,7 +162,7 @@ function App() {
       const form = new FormData();
       files.forEach((f) => form.append("file", f));
       form.append("format", outputFormat);
-      const response = await fetch("/api/convert", { method: "POST", body: form });
+      const response = await fetch(apiUrl("/api/convert"), { method: "POST", body: form });
       if (!response.ok) { const data = await response.json(); throw new Error(data.error ?? "File conversion failed"); }
       const blob = await response.blob(); const url = URL.createObjectURL(blob);
       setResult(url);

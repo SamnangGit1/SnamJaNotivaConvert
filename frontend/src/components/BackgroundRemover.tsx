@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes } from "../lib/utils";
+import { apiUrl } from "../lib/api";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 
@@ -142,7 +143,7 @@ export function BackgroundRemover() {
       const form = new FormData();
       form.append("file", file);
       form.append("format", "png");
-      const res = await fetch("/api/background/remove", { method: "POST", body: form });
+      const res = await fetch(apiUrl("/api/background/remove"), { method: "POST", body: form });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error ?? "Background removal failed");
