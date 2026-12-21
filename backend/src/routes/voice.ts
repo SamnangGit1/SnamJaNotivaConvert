@@ -111,8 +111,11 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
       return { text: parsed.text ?? "", language: parsed.language ?? lang };
     } catch (err) {
       app.log.error(err, "STT failed");
-      return reply.code(500).send({
-        error: err instanceof Error ? err.message : "Speech-to-Text failed",
+      const timedOut = err instanceof Error && /timed out|SIGTERM|killed/i.test(err.message);
+      return reply.code(timedOut ? 504 : 500).send({
+        error: timedOut
+          ? "Speech transcription took too long. Please try a shorter recording."
+          : "Speech transcription could not process this audio. Please try recording again.",
       });
     } finally {
       await rm(dir, { recursive: true, force: true });
