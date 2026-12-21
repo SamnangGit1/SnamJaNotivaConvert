@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
 const execFileAsync = promisify(execFile);
+const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 
 const STT_SCRIPT = path.resolve(process.cwd(), "scripts", "stt.py");
 const TTS_SCRIPT = path.resolve(process.cwd(), "scripts", "tts.py");
@@ -45,7 +46,7 @@ function extractMultipartAudio(body: Buffer, contentType: string | undefined): B
 
 async function checkPythonModule(mod: string): Promise<boolean> {
   try {
-    await execFileAsync("python", ["-c", `import ${mod}`], { timeout: 5000 });
+    await execFileAsync(PYTHON, ["-c", `import ${mod}`], { timeout: 5000 });
     return true;
   } catch {
     return false;
@@ -110,7 +111,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
     const audioPath = path.join(dir, "input.audio");
     try {
       await writeFile(audioPath, audioBuffer);
-      const { stdout } = await execFileAsync("python", [STT_SCRIPT, audioPath, lang], {
+      const { stdout } = await execFileAsync(PYTHON, [STT_SCRIPT, audioPath, lang], {
         timeout: 120000,
       });
       const parsed = JSON.parse(stdout.trim()) as { text?: string; language?: string; error?: string };
@@ -149,7 +150,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
     try {
       await writeFile(textPath, body.data.text, "utf8");
       await execFileAsync(
-        "python",
+        PYTHON,
         [
           TTS_SCRIPT,
           textPath,

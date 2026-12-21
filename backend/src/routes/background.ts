@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 
 const execFileAsync = promisify(execFile);
 const BG_SCRIPT = path.resolve(process.cwd(), "scripts", "bg_remove.py");
+const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 
 function extractMultipart(
   body: Buffer,
@@ -52,7 +53,7 @@ function extractMultipart(
 export const backgroundRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/background/health", async () => {
     try {
-      await execFileAsync("python", ["-c", "import rembg"], { timeout: 15000 });
+      await execFileAsync(PYTHON, ["-c", "import rembg"], { timeout: 15000 });
       return { available: true, model: "u2net", license: "Apache-2.0 / MIT" };
     } catch {
       return { available: false, model: null };
@@ -75,12 +76,13 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
 
     const outFormat = ["png", "webp", "jpg", "jpeg"].includes(format) ? format : "png";
     const dir = await mkdtemp(path.join(tmpdir(), "notiva-bg-"));
-    const inPath = path.join(dir, filename || "input.png");
+    const safeFilename = path.basename(filename || "input.png").replace(/[\\/\0]/g, "_");
+    const inPath = path.join(dir, safeFilename);
     const outPath = path.join(dir, `output.${outFormat}`);
 
     try {
       await writeFile(inPath, file);
-      await execFileAsync("python", [BG_SCRIPT, inPath, outPath, outFormat, bgColor], {
+      await execFileAsync(PYTHON, [BG_SCRIPT, inPath, outPath, outFormat, /^#[0-9a-f]{6}$/i.test(bgColor) ? bgColor : "#ffffff"], {
         timeout: 300000,
       });
       const outBuf = await readFile(outPath);
@@ -98,7 +100,11 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
         .send(outBuf);
     } catch (err) {
       app.log.error(err, "Background removal failed");
-      return reply.code(500).send({ error: "Background removal failed. Please try a valid PNG, JPG, or WEBP image." });
+      const message = err instanceof Error ? err.message : "unknown processing error";
+      const unavailable = /ENOENT|No module named|No such file/i.test(message);
+      return reply.code(unavailable ? 503 : 500).send({ error: unavailable
+        ? "Background removal is not installed on this server. Install backend/requirements.txt and restart the service."
+        : "Background removal failed while processing this image. Please try a PNG, JPG, or WEBP image." });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
