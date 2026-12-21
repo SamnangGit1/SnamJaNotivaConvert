@@ -81,7 +81,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
     try {
       await writeFile(inPath, file);
       await execFileAsync("python", [BG_SCRIPT, inPath, outPath, outFormat, bgColor], {
-        timeout: 120000,
+        timeout: 300000,
       });
       const outBuf = await readFile(outPath);
       const baseName = (filename || "image").replace(/\.[^.]+$/, "");
