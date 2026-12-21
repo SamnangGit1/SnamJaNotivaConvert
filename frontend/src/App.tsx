@@ -188,10 +188,10 @@ function App() {
       <ChristmasLights active={christmasEnabled} />
       <header className="relative z-10 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-8 lg:px-12">
-          <a href="#home" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="Notiva Convert home">
-            <img src="/notiva-logo.png" alt="Notiva Convert" className="size-9 rounded-xl object-contain shadow-md" />
-            <span className="whitespace-nowrap text-[12px] font-extrabold tracking-[-0.5px] sm:text-[21px]">
-              <span className="font-khmer">ស្នាមចារ</span> <span className="text-brand">Notiva Convert</span>
+          <a href="/" className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label="Notiva Convert home">
+            <img src="/notiva-logo.png" alt="" aria-hidden="true" className="size-9 rounded-xl object-contain shadow-md sm:size-10" />
+            <span className="whitespace-nowrap text-sm font-extrabold tracking-[-0.5px] text-brand sm:text-[21px]">
+              Notiva Convert
             </span>
           </a>
           <nav

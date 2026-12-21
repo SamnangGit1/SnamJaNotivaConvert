@@ -1,0 +1,13 @@
+{
+  "name": "Notiva Convert",
+  "short_name": "Notiva",
+  "description": "Fast, private file conversion.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6d55e8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
