@@ -1,0 +1,10 @@
+Pillow
+rembg[cpu]
+edge-tts
+faster-whisper
+numpy
+PyMuPDF
+python-docx
+openpyxl
+pdf2docx
+pypdf
