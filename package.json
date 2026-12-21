@@ -1,0 +1,20 @@
+{
+  "name": "convertx",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ConvertX — Modern All-in-One File Converter (Web + Telegram Mini App + Bot)",
+  "scripts": {
+    "dev": "pnpm --filter backend build && node scripts/dev.mjs",
+    "dev:frontend": "pnpm --filter frontend dev",
+    "dev:backend": "pnpm --filter backend dev",
+    "build": "pnpm --filter frontend build && pnpm --filter backend build",
+    "test": "pnpm --filter backend test",
+    "lint": "pnpm --filter backend lint && pnpm --filter frontend lint",
+    "typecheck": "pnpm --filter frontend typecheck && pnpm --filter backend typecheck",
+    "db:seed": "pnpm --filter backend db:seed"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

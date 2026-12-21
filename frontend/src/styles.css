@@ -1,0 +1,362 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  color: #152334;
+  background: #f8fafc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+* {
+  box-sizing: border-box;
+}
+.theme-dark { color-scheme: dark; }
+.theme-dark header, .theme-dark section, .theme-dark footer { background-color: #0f172a !important; border-color: #334155 !important; }
+.theme-dark [class*="bg-white"], .theme-dark [class*="bg-[#fcfbff]"] { background-color: #1e293b !important; }
+.theme-dark [class*="text-slate-600"], .theme-dark [class*="text-slate-500"], .theme-dark [class*="text-ink"] { color: #e2e8f0 !important; }
+.theme-dark input, .theme-dark textarea, .theme-dark select { background-color: #1e293b; color: #f8fafc; border-color: #475569; }
+.theme-christmas { color-scheme: light; }
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.hero-grid::before {
+  position: absolute;
+  z-index: 0;
+  top: 2rem;
+  left: -21rem;
+  width: 34rem;
+  height: 34rem;
+  border: 1px solid rgba(112, 87, 232, 0.055);
+  border-radius: 9999px;
+  content: "";
+  pointer-events: none;
+}
+.hero-grid::after {
+  position: absolute;
+  z-index: 0;
+  top: 7rem;
+  left: -15rem;
+  width: 22rem;
+  height: 22rem;
+  border: 1px solid rgba(112, 87, 232, 0.055);
+  border-radius: 9999px;
+  content: "";
+  pointer-events: none;
+}
+.hero-word {
+  color: #7057e8;
+  background: linear-gradient(110deg, #7057e8 12%, #a06be8 94%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.section-kicker {
+  color: #7057e8;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .16em;
+}
+.category-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+}
+.category-icon.lavender {
+  color: #7057e8;
+  background: #f0edff;
+}
+.category-icon.blue {
+  color: #3d80dc;
+  background: #e9f3ff;
+}
+.category-icon.peach {
+  color: #e27959;
+  background: #fff0e9;
+}
+.category-icon.mint {
+  color: #309b76;
+  background: #e7f8f0;
+}
+.category-icon.yellow {
+  color: #b58a26;
+  background: #fff7dd;
+}
+.format-chip {
+  display: inline-flex;
+  min-width: 43px;
+  height: 31px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .02em;
+}
+.format-chip.rose {
+  color: #cb536a;
+  background: #fff0f2;
+}
+.format-chip.blue {
+  color: #3e7ac1;
+  background: #edf5ff;
+}
+.format-chip.violet {
+  color: #7057e8;
+  background: #f0edff;
+}
+.format-chip.green {
+  color: #338b69;
+  background: #eaf8f1;
+}
+.format-chip.neutral {
+  color: #475569;
+  background: #f1f5f9;
+}
+.trust-panel {
+  background: radial-gradient(ellipse at 80% 15%, rgba(132, 107, 245, 0.24), transparent 36%),
+    linear-gradient(120deg, #1e2e42, #172336 80%);
+}
+.text-brand-light {
+  color: #b7aaff;
+}
+
+@media (max-width: 640px) {
+  .hero-grid::before {
+    left: -25rem;
+  }
+  .hero-grid::after {
+    left: -19rem;
+  }
+}
+
+/* Dark & Christmas Theme Support */
+.theme-dark {
+  background-color: #020617;
+  color: #f8fafc;
+}
+
+.theme-dark header {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(51, 65, 85, 0.6) !important;
+}
+
+.theme-dark .text-ink {
+  color: #f8fafc !important;
+}
+
+.theme-dark .upload-card,
+.theme-dark .bg-white {
+  background-color: #0f172a !important;
+  border-color: rgba(51, 65, 85, 0.7) !important;
+  color: #f8fafc !important;
+}
+
+.theme-dark .upload-inner {
+  background-color: #1e293b !important;
+  border-color: rgba(71, 85, 105, 0.8) !important;
+}
+
+.theme-christmas {
+  background: linear-gradient(180deg, #062c22 0%, #0b3b2e 45%, #07261e 100%);
+  color: #ecfdf5;
+}
+
+.theme-christmas header {
+  background-color: rgba(6, 44, 34, 0.88) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+.theme-christmas .text-ink {
+  color: #ecfdf5 !important;
+}
+
+.theme-christmas .upload-card {
+  background-color: rgba(10, 56, 43, 0.92) !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), 0 0 28px rgba(239, 68, 68, 0.14) !important;
+}
+
+.theme-christmas .upload-inner {
+  background-color: rgba(6, 40, 31, 0.8) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--drift, 20px), 50vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 108vh, 0) rotate(360deg);
+  }
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0.75) 60%, transparent 100%);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+  animation-name: snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Notiva Convert Theme System */
+.theme-light {
+  background-color: #ffffff;
+  color: #152334;
+}
+
+.theme-dark {
+  background-color: #101323;
+  color: #f5f6fa;
+}
+
+.theme-dark header {
+  background-color: rgba(23, 28, 48, 0.9) !important;
+  border-color: #303750 !important;
+}
+
+.theme-dark nav a {
+  color: #cbd5e1;
+}
+
+.theme-dark .text-ink {
+  color: #f5f6fa !important;
+}
+
+.theme-dark .text-slate-500,
+.theme-dark .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+.theme-dark .upload-card,
+.theme-dark .bg-white,
+.theme-dark .notiva-card {
+  background-color: #1d2439 !important;
+  border-color: #303750 !important;
+  color: #f5f6fa !important;
+}
+
+.theme-dark .upload-inner {
+  background-color: #171c30 !important;
+  border-color: #303750 !important;
+}
+
+.theme-dark select,
+.theme-dark textarea,
+.theme-dark input {
+  background-color: #101323 !important;
+  border-color: #303750 !important;
+  color: #f5f6fa !important;
+}
+
+/* Christmas Light Mode */
+.theme-christmas-light {
+  background: linear-gradient(180deg, #ffffff 0%, #f8faf7 55%, #f0fdf4 100%);
+  color: #14281d;
+}
+
+.theme-christmas-light header {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(220, 38, 38, 0.2) !important;
+}
+
+.theme-christmas-light .upload-card {
+  border-color: rgba(22, 163, 74, 0.28) !important;
+  box-shadow: 0 20px 45px rgba(21, 128, 61, 0.08), 0 0 0 1px rgba(251, 191, 36, 0.2) !important;
+}
+
+/* Christmas Dark Mode */
+.theme-christmas-dark {
+  background: linear-gradient(180deg, #0b1120 0%, #0d211d 55%, #101323 100%);
+  color: #f5f6fa;
+}
+
+.theme-christmas-dark header {
+  background-color: rgba(13, 33, 29, 0.9) !important;
+  border-color: rgba(251, 191, 36, 0.25) !important;
+}
+
+.theme-christmas-dark .text-ink {
+  color: #f5f6fa !important;
+}
+
+.theme-christmas-dark .text-slate-500,
+.theme-christmas-dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.theme-christmas-dark .upload-card,
+.theme-christmas-dark .notiva-card {
+  background-color: #16242b !important;
+  border-color: rgba(251, 191, 36, 0.3) !important;
+  color: #f5f6fa !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), 0 0 25px rgba(220, 38, 38, 0.12) !important;
+}
+
+.theme-christmas-dark .upload-inner {
+  background-color: #101b22 !important;
+  border-color: rgba(34, 197, 94, 0.35) !important;
+}
+
+.theme-christmas-dark select,
+.theme-christmas-dark textarea,
+.theme-christmas-dark input {
+  background-color: #0b1120 !important;
+  border-color: #303750 !important;
+  color: #f5f6fa !important;
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.christmas-bulb {
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snowflake,
+  .christmas-bulb {
+    animation: none !important;
+  }
+}
+
+.no-animations .christmas-snowflake,
+.no-animations .christmas-bulb {
+  animation: none !important;
+}
+
+.font-khmer {
+  font-family: "Kantumruy Pro", "Noto Sans Khmer", sans-serif;
+}

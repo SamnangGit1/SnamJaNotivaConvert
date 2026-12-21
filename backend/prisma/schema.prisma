@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuthProvider {
+  TELEGRAM
+  GUEST
+}
+
+enum ConversionStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+model User {
+  id           String       @id @default(cuid())
+  telegramId   BigInt?      @unique
+  username     String?
+  firstName    String?
+  lastName     String?
+  avatarUrl    String?
+  authProvider AuthProvider @default(GUEST)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  files      UploadedFile[]
+  jobs       ConversionJob[]
+  history    ConversionHistory[]
+  settings   UserSettings?
+  usageStats UsageStats?
+}
+
+model UploadedFile {
+  id               String   @id @default(cuid())
+  userId           String
+  originalName     String
+  mimeType         String
+  detectedMimeType String
+  extension        String
+  fileSize         Int
+  sha256           String
+  storageKey       String   @unique
+  createdAt        DateTime @default(now())
+  expiresAt        DateTime
+
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs ConversionJob[]
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ConversionJob {
+  id               String           @id @default(cuid())
+  userId           String
+  inputFileId      String
+  outputFormat     String
+  outputStorageKey String?
+  status           ConversionStatus @default(QUEUED)
+  progress         Int              @default(0)
+  errorCode        String?
+  errorMessage     String?
+  options          Json?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime         @default(now())
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inputFile UploadedFile        @relation(fields: [inputFileId], references: [id], onDelete: Cascade)
+  history   ConversionHistory[]
+
+  @@index([userId, status])
+}
+
+model ConversionHistory {
+  id              String   @id @default(cuid())
+  userId          String
+  conversionJobId String
+  inputFormat     String
+  outputFormat    String
+  createdAt       DateTime @default(now())
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversionJob ConversionJob @relation(fields: [conversionJobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model UserSettings {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  language  String   @default("en")
+  theme     Theme    @default(SYSTEM)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UsageStats {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  totalConversions    Int      @default(0)
+  totalFilesProcessed Int      @default(0)
+  totalBytesProcessed BigInt   @default(0)
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
