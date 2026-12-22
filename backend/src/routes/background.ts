@@ -62,7 +62,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/background/health", async () => {
     const startedAt = Date.now();
     try {
-      const { stdout, stderr } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      const { stdout, stderr } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 45000 });
       app.log.info({ durationMs: Date.now() - startedAt, pythonStderr: stderr.trim() }, "Background health check completed");
       return JSON.parse(stdout.trim()) as {
         available: boolean;
