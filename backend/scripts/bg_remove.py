@@ -1,5 +1,6 @@
 import io
 import sys
+import time
 from PIL import Image
 from bg_runtime import load_session
 from rembg import remove
@@ -24,6 +25,7 @@ def main() -> None:
     out_format = sys.argv[3].lower() if len(sys.argv) > 3 else "png"
     bg_hex = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else "#ffffff"
 
+    step_started = time.perf_counter()
     with Image.open(input_path) as source:
         source = source.convert("RGB")
         original_size = source.size
@@ -32,8 +34,13 @@ def main() -> None:
         source.thumbnail((512, 512), Image.Resampling.LANCZOS)
         prepared = io.BytesIO()
         source.save(prepared, format="PNG", optimize=True)
+    print(f"step=prepare_image duration_ms={int((time.perf_counter() - step_started) * 1000)}", file=sys.stderr, flush=True)
 
+    step_started = time.perf_counter()
     result_bytes = remove(prepared.getvalue(), session=get_session(), alpha_matting=False)
+    print(f"step=model_inference duration_ms={int((time.perf_counter() - step_started) * 1000)}", file=sys.stderr, flush=True)
+
+    step_started = time.perf_counter()
     img = Image.open(io.BytesIO(result_bytes)).convert("RGBA")
     if img.size != original_size:
         img = img.resize(original_size, Image.Resampling.LANCZOS)
@@ -46,6 +53,7 @@ def main() -> None:
         img.save(output_path, format="WEBP", quality=95, lossless=True)
     else:
         img.save(output_path, format="PNG")
+    print(f"step=write_output duration_ms={int((time.perf_counter() - step_started) * 1000)}", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

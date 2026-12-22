@@ -3,15 +3,19 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import type { FastifyPluginAsync } from "fastify";
+import { LocalSttWorker } from "../services/localSttWorker.js";
 import { recordUsage } from "./usage.js";
 import { z } from "zod";
 
 const execFileAsync = promisify(execFile);
 const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 
-const STT_SCRIPT = path.resolve(process.cwd(), "scripts", "stt.py");
 const TTS_SCRIPT = path.resolve(process.cwd(), "scripts", "tts.py");
+const ROUTE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const STT_WORKER_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/stt_worker.py");
+const STT_TIMEOUT_MS = 240_000;
 
 const VOICES = [
   { id: "en-US-AriaNeural", name: "Aria (English US)", language: "en", locale: "en-US" },
@@ -55,6 +59,9 @@ async function checkPythonModule(mod: string): Promise<boolean> {
 }
 
 const voiceRoutes: FastifyPluginAsync = async (app) => {
+  const sttWorker = new LocalSttWorker(PYTHON, STT_WORKER_SCRIPT, app.log);
+  app.addHook("onClose", async () => sttWorker.close());
+
   app.get("/api/voice/health", async () => {
     const [whisperInstalled, edgeTtsInstalled] = await Promise.all([
       checkPythonModule("faster_whisper"),
@@ -101,23 +108,19 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
 
     const dir = await mkdtemp(path.join(tmpdir(), "notiva-stt-"));
     const audioPath = path.join(dir, "input.audio");
+    const processStartedAt = Date.now();
     try {
       await writeFile(audioPath, audioBuffer);
-      const { stdout } = await execFileAsync(PYTHON, [STT_SCRIPT, audioPath, lang], {
-        timeout: 120000,
-      });
-      const parsed = JSON.parse(stdout.trim()) as { text?: string; language?: string; error?: string };
-      if (parsed.error) {
-        return reply.code(500).send({ error: parsed.error });
-      }
-      return { text: parsed.text ?? "", language: parsed.language ?? lang };
+      const result = await sttWorker.transcribe(audioPath, lang, STT_TIMEOUT_MS);
+      app.log.info({ durationMs: Date.now() - processStartedAt, language: lang, detectedLanguage: result.language, audioDurationSeconds: result.duration }, "Local STT request completed");
+      return { text: result.text, language: result.language || lang };
     } catch (err) {
-      app.log.error(err, "STT failed");
+      app.log.error({ err, durationMs: Date.now() - processStartedAt, language: lang }, "STT failed");
       const timedOut = err instanceof Error && /timed out|SIGTERM|killed/i.test(err.message);
       return reply.code(timedOut ? 504 : 500).send({
         error: timedOut
-          ? "Speech transcription took too long. Please try a shorter recording."
-          : "Speech transcription could not process this audio. Please try recording again.",
+          ? "Speech transcription took too long. Please try a shorter recording and try again."
+          : err instanceof Error ? `Speech transcription failed: ${err.message}` : "Speech transcription could not process this audio. Please try recording again.",
       });
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -142,10 +145,11 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
     const dir = await mkdtemp(path.join(tmpdir(), "notiva-tts-"));
     const textPath = path.join(dir, "input.txt");
     const outPath = path.join(dir, "output.mp3");
+    const processStartedAt = Date.now();
 
     try {
       await writeFile(textPath, body.data.text, "utf8");
-      await execFileAsync(
+      const { stderr } = await execFileAsync(
         PYTHON,
         [
           TTS_SCRIPT,
@@ -157,13 +161,15 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
         ],
         { timeout: 60000 },
       );
+      app.log.info({ durationMs: Date.now() - processStartedAt, pythonStderr: stderr.trim() }, "TTS Python process completed");
       const mp3Buffer = await readFile(outPath);
       return reply
         .header("Content-Type", "audio/mpeg")
         .header("Content-Disposition", `attachment; filename="notiva-voice-${body.data.language}.mp3"`)
         .send(mp3Buffer);
     } catch (err) {
-      app.log.error(err, "TTS failed");
+      const details = err as Error & { stderr?: string };
+      app.log.error({ err, durationMs: Date.now() - processStartedAt, pythonStderr: details.stderr?.trim() }, "TTS failed");
       return reply.code(500).send({
         error: err instanceof Error ? err.message : "Text-to-Speech failed",
       });

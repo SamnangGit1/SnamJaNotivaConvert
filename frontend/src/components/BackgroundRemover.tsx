@@ -155,11 +155,18 @@ export function BackgroundRemover() {
       const form = new FormData();
       form.append("file", file);
       form.append("format", "png");
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 130_000);
       let res: Response;
       try {
-        res = await fetch(apiUrl("/api/background/remove"), { method: "POST", body: form });
-      } catch {
+        res = await fetch(apiUrl("/api/background/remove"), { method: "POST", body: form, signal: controller.signal });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          throw new Error("Background removal timed out. Please try a smaller image or try again later.");
+        }
         throw new Error("Cannot reach the background processing service. Please try again shortly.");
+      } finally {
+        window.clearTimeout(timeoutId);
       }
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };

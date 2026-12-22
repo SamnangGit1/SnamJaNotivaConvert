@@ -60,8 +60,10 @@ function extractMultipart(
 
 export const backgroundRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/background/health", async () => {
+    const startedAt = Date.now();
     try {
-      const { stdout } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      const { stdout, stderr } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      app.log.info({ durationMs: Date.now() - startedAt, pythonStderr: stderr.trim() }, "Background health check completed");
       return JSON.parse(stdout.trim()) as {
         available: boolean;
         dependenciesInstalled: boolean;
@@ -71,7 +73,8 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
         error?: string | null;
       };
     } catch (err) {
-      app.log.error(err, "Background model health check failed");
+      const details = err as Error & { stderr?: string };
+      app.log.error({ err, durationMs: Date.now() - startedAt, pythonStderr: details.stderr?.trim() }, "Background model health check failed");
       return {
         available: false,
         dependenciesInstalled: false,
@@ -100,6 +103,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
     }
 
     recordUsage("backgroundRemovals");
+    const requestStartedAt = Date.now();
 
     try {
       const metadata = await sharp(file, { limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
@@ -114,7 +118,9 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
     }
 
     try {
+      const healthStartedAt = Date.now();
       const { stdout } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      app.log.info({ durationMs: Date.now() - healthStartedAt }, "Background health check before removal completed");
       const status = JSON.parse(stdout.trim()) as {
         available: boolean;
         dependenciesInstalled: boolean;
@@ -127,10 +133,13 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
       if (!status.modelFileAvailable) {
         // Keeps local development working and recovers services whose build did
         // not persist the model cache. Render's Blueprint preloads this at build.
-        await execFileAsync(PYTHON, [BG_WARM_SCRIPT], { timeout: 60000 });
+        const warmStartedAt = Date.now();
+        const warmResult = await execFileAsync(PYTHON, [BG_WARM_SCRIPT], { timeout: 60000 });
+        app.log.info({ durationMs: Date.now() - warmStartedAt, pythonStderr: warmResult.stderr.trim() }, "Background model warm-up completed");
       }
     } catch (err) {
-      app.log.error(err, "Background model unavailable");
+      const details = err as Error & { stderr?: string };
+      app.log.error({ err, durationMs: Date.now() - requestStartedAt, pythonStderr: details.stderr?.trim() }, "Background model unavailable");
       const timedOut = err instanceof Error && /timed out|SIGTERM|killed/i.test(err.message);
       return reply.code(timedOut ? 504 : 503).send({
         error: timedOut
@@ -147,9 +156,11 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
 
     try {
       await writeFile(inPath, file);
-      await execFileAsync(PYTHON, [BG_SCRIPT, inPath, outPath, outFormat, /^#[0-9a-f]{6}$/i.test(bgColor) ? bgColor : "#ffffff"], {
+      const processStartedAt = Date.now();
+      const processResult = await execFileAsync(PYTHON, [BG_SCRIPT, inPath, outPath, outFormat, /^#[0-9a-f]{6}$/i.test(bgColor) ? bgColor : "#ffffff"], {
         timeout: 120000,
       });
+      app.log.info({ durationMs: Date.now() - processStartedAt, totalDurationMs: Date.now() - requestStartedAt, pythonStderr: processResult.stderr.trim() }, "Background removal completed");
       const outBuf = await readFile(outPath);
       const baseName = path.basename(filename || "image").replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
       const mime =
@@ -164,7 +175,8 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
         .header("Content-Disposition", `attachment; filename="${baseName}-no-bg.${outFormat}"`)
         .send(outBuf);
     } catch (err) {
-      app.log.error(err, "Background removal failed");
+      const details = err as Error & { stderr?: string };
+      app.log.error({ err, durationMs: Date.now() - requestStartedAt, pythonStderr: details.stderr?.trim() }, "Background removal failed");
       const message = err instanceof Error ? err.message : "unknown processing error";
       const unavailable = /ENOENT|No module named|No such file/i.test(message);
       const timedOut = /timed out|SIGTERM|killed/i.test(message);

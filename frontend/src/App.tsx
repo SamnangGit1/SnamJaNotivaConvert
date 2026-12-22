@@ -164,10 +164,19 @@ function App() {
       form.append("file", audio ? new File([audio], "recording.webm", { type: audio.type }) : file!);
       form.append("language", voiceLang);
       // Multipart body parser receives language from this header.
-      const response = await fetch(apiUrl("/api/voice/transcribe"), { method: "POST", headers: { "x-voice-language": voiceLang }, body: form });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Transcription failed");
-      setResult(data.text);
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 250_000);
+      try {
+        const response = await fetch(apiUrl("/api/voice/transcribe"), { method: "POST", headers: { "x-voice-language": voiceLang }, body: form, signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Transcription failed");
+        setResult(data.text);
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") throw new Error("Transcription timed out. Please try a shorter recording.");
+        throw e;
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Transcription failed"); }
     finally { setSttBusy(false); }
   };
@@ -549,7 +558,7 @@ function App() {
                   mr.onstop = () => { stream.getTracks().forEach((track) => track.stop()); void transcribe(new Blob(recorded.current, { type: mr.mimeType || "audio/webm" })); };
                   mr.start(); setRecording(true);
                 } catch (e) { setError(e instanceof Error ? e.message : "Microphone unavailable"); }
-              }}>{recording ? "Recording?" : voiceLang === "km" ? "Record Khmer" : "Record"}</Button>
+              }}>{recording ? "Recording..." : voiceLang === "km" ? "Record Khmer" : "Record"}</Button>
               {recording && <Button variant="secondary" onClick={()=>{setRecording(false);recorder.current?.stop();}}>Stop & transcribe</Button>}
             </div>{recording && <p className="mt-3 text-sm font-medium text-brand" role="status">Recording {voiceLang === "km" ? "Khmer" : "English"}. Tap “Stop &amp; transcribe” when you finish.</p>}{sttBusy && <p className="mt-3 text-sm font-medium text-brand" role="status">Transcribing {voiceLang === "km" ? "Khmer" : "English"}. This can take a little longer while the server starts.</p>}{result && !result.startsWith("blob:") && <><textarea value={result} onChange={e=>setResult(e.target.value)} className="mt-4 min-h-32 w-full rounded-xl border p-3"/><div className="mt-2 flex flex-wrap gap-2"><Button variant="secondary" size="sm" className={`transition ${copied ? "border-emerald-500 bg-emerald-500/15 text-emerald-500" : ""}`} onClick={()=>{void navigator.clipboard.writeText(result); setCopied(true); setTimeout(()=>setCopied(false), 2000);}}>{copied ? <><Check size={14} /> Copied</> : "Copy text"}</Button><Button variant="secondary" size="sm" onClick={() => { const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Transcription</title><style>body{font:12pt Arial,sans-serif;margin:2cm;white-space:pre-wrap}</style></head><body>${result.replace(/[&<>]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))}</body></html>`; const printWindow = window.open("", "_blank"); if (!printWindow) { setError("Allow pop-ups to print or save the transcription as PDF."); return; } printWindow.document.write(doc); printWindow.document.close(); printWindow.focus(); printWindow.print(); }}>Print / Save PDF</Button></div></>}
           </Card>
