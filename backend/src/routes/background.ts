@@ -99,6 +99,8 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(413).send({ error: "Image is too large. Please upload an image under 20 MB." });
     }
 
+    recordUsage("backgroundRemovals");
+
     try {
       const metadata = await sharp(file, { limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
       if (!metadata.width || !metadata.height || !["png", "jpeg", "webp"].includes(metadata.format ?? "")) {
@@ -157,7 +159,6 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
             ? "image/jpeg"
             : "image/png";
 
-      recordUsage("backgroundRemovals");
       return reply
         .header("Content-Type", mime)
         .header("Content-Disposition", `attachment; filename="${baseName}-no-bg.${outFormat}"`)

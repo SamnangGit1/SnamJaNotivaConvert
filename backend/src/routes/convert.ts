@@ -135,6 +135,8 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
+    recordUsage("conversions");
+
     try {
       const firstFile = files[0]!;
       const srcExt = path.extname(firstFile.filename).replace(".", "").toLowerCase();
@@ -154,7 +156,6 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
             timeout: 120000,
           });
           const outBuf = await readFile(outPath);
-          recordUsage("conversions");
           return reply
             .header("Content-Type", MIME_MAP[targetFormat] ?? "application/octet-stream")
             .header("Content-Disposition", `attachment; filename="${outName}"`)
@@ -198,7 +199,6 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
         }
 
         const pdfBytes = await pdfDoc.save();
-        recordUsage("conversions");
         return reply
           .header("Content-Type", "application/pdf")
           .header("Content-Disposition", `attachment; filename="${outName}"`)
@@ -210,7 +210,6 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
         .toFormat(sharpFormat as keyof FormatEnum)
         .toBuffer();
 
-      recordUsage("conversions");
       return reply
         .header("Content-Type", `image/${sharpFormat}`)
         .header("Content-Disposition", `attachment; filename="${outName}"`)

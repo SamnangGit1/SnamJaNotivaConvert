@@ -97,6 +97,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
     if (!audioBuffer || audioBuffer.length === 0) {
       return reply.code(400).send({ error: "No audio file found in upload" });
     }
+    recordUsage("voiceTranscriptions");
 
     const dir = await mkdtemp(path.join(tmpdir(), "notiva-stt-"));
     const audioPath = path.join(dir, "input.audio");
@@ -109,7 +110,6 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
       if (parsed.error) {
         return reply.code(500).send({ error: parsed.error });
       }
-      recordUsage("voiceTranscriptions");
       return { text: parsed.text ?? "", language: parsed.language ?? lang };
     } catch (err) {
       app.log.error(err, "STT failed");
@@ -137,6 +137,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
     if (!body.success) {
       return reply.code(400).send({ error: "Invalid synthesis request" });
     }
+    recordUsage("voiceGenerations");
 
     const dir = await mkdtemp(path.join(tmpdir(), "notiva-tts-"));
     const textPath = path.join(dir, "input.txt");
@@ -157,7 +158,6 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
         { timeout: 60000 },
       );
       const mp3Buffer = await readFile(outPath);
-      recordUsage("voiceGenerations");
       return reply
         .header("Content-Type", "audio/mpeg")
         .header("Content-Disposition", `attachment; filename="notiva-voice-${body.data.language}.mp3"`)

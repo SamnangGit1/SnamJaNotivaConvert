@@ -15,10 +15,6 @@ export function recordUsage(tool: UsageTool): void {
 }
 
 export const usageRoutes: FastifyPluginAsync = async (app) => {
-  app.post("/api/usage/voice-live", async () => {
-    recordUsage("voiceTranscriptions");
-    return { recorded: true };
-  });
   app.get("/api/usage/stats", async () => ({
     counts: { ...counts },
     total: Object.values(counts).reduce((sum, count) => sum + count, 0),
