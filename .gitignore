@@ -6,4 +6,5 @@ dist/
 coverage/
 .models/
 backend/.models/
+backend/.venv/
 .DS_Store

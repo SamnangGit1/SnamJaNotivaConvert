@@ -95,7 +95,12 @@ function App() {
   const [recording, setRecording] = useState(false);
   const [copied, setCopied] = useState(false);
   const [legalModal, setLegalModal] = useState<"privacy" | "terms" | null>(null);
-  const [activePage, setActivePage] = useState<"converter" | "background" | "voice">("converter");
+  const [activePage, setActivePage] = useState<"converter" | "background" | "voice" | "stats">(() => window.location.pathname === "/stats" ? "stats" : "converter");
+  const [usageStats, setUsageStats] = useState<{
+    counts: { conversions: number; backgroundRemovals: number; voiceTranscriptions: number; voiceGenerations: number };
+    total: number;
+    since: string;
+  } | null>(null);
   const [theme, setTheme] = useState<"light" | "dark" | "christmas">(() => {
     const saved = localStorage.getItem("notiva_theme");
     return saved === "dark" || saved === "christmas" ? saved : "light";
@@ -120,6 +125,24 @@ function App() {
   useEffect(() => {
     void fetch(apiUrl("/health")).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (activePage !== "stats") return;
+    let cancelled = false;
+    const loadStats = async () => {
+      try {
+        const response = await fetch(apiUrl("/api/usage/stats"));
+        if (!response.ok) throw new Error("Usage stats unavailable");
+        const data = await response.json();
+        if (!cancelled) setUsageStats(data);
+      } catch {
+        if (!cancelled) setError("Could not load usage stats. Please try again shortly.");
+      }
+    };
+    void loadStats();
+    const timer = window.setInterval(() => void loadStats(), 30_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [activePage]);
 
   const acceptFiles = (incoming: FileList | File[]) => {
     const nextFiles = Array.from(incoming);
@@ -289,6 +312,33 @@ function App() {
       </header>
 
       <main id="home" className="flex-1">
+        {activePage === "stats" && (
+          <section className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 lg:px-12" aria-labelledby="usage-title">
+            <div className="mb-7">
+              <p className="section-kicker">COMMUNITY ACTIVITY</p>
+              <h1 id="usage-title" className="mt-2 text-3xl font-extrabold tracking-tight text-ink">Tool usage</h1>
+              <p className="mt-2 text-sm text-slate-500">Successful tool operations counted by the server.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["File conversions", usageStats?.counts.conversions],
+                ["Background removals", usageStats?.counts.backgroundRemovals],
+                ["Speech transcriptions", usageStats?.counts.voiceTranscriptions],
+                ["Voices generated", usageStats?.counts.voiceGenerations],
+              ].map(([label, count]) => (
+                <Card key={String(label)} className="p-5">
+                  <p className="text-sm font-medium text-slate-500">{label}</p>
+                  <p className="mt-3 text-3xl font-extrabold tabular-nums text-brand">{count === undefined ? "—" : Number(count).toLocaleString()}</p>
+                </Card>
+              ))}
+            </div>
+            <Card className="mt-5 p-5">
+              <p className="text-sm font-semibold text-ink">{usageStats ? `${usageStats.total.toLocaleString()} successful operations in total` : "Loading totals…"}</p>
+              <p className="mt-1 text-xs text-slate-500">Counts are since the current backend process started ({usageStats ? new Date(usageStats.since).toLocaleString() : ""}). They reset when the backend restarts.</p>
+            </Card>
+            {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+          </section>
+        )}
         {activePage === "converter" && (
           <>
             <section className="hero-grid relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-20 lg:grid-cols-[1.04fr_.96fr] lg:gap-14 lg:px-12 lg:pb-24 lg:pt-24">
@@ -488,39 +538,31 @@ function App() {
             <div className="mt-4 flex flex-wrap gap-3"><select aria-label="Recognition language" value={voiceLang} onChange={e=>setVoiceLang(e.target.value)} className="rounded-lg border px-3 py-2 text-xs font-medium"><option value="km">🇰🇭 Khmer</option><option value="en">🇬🇧 English</option><option value="auto">🌐 Auto Detect</option></select>
               <Button disabled={!files.length || sttBusy || recording} onClick={()=>void transcribe()}>{sttBusy ? "Transcribing…" : "Transcribe file"}</Button>
               <Button variant="secondary" disabled={sttBusy || recording} onClick={async()=>{
-                if (voiceLang === "km") {
-                  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError("This browser cannot record audio. Try Chrome or Edge and allow microphone access."); return; }
-                  try {
-                    setError(""); setResult("");
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    const mr = new MediaRecorder(stream);
-                    recorder.current = mr; recorded.current = [];
-                    mr.ondataavailable = (event) => { if (event.data.size) recorded.current.push(event.data); };
-                    mr.onerror = () => { stream.getTracks().forEach((track) => track.stop()); setRecording(false); setError("Audio recording failed. Please try again."); };
-                    mr.onstop = () => { stream.getTracks().forEach((track) => track.stop()); void transcribe(new Blob(recorded.current, { type: mr.mimeType || "audio/webm" })); };
-                    mr.start(); setRecording(true); return;
-                  } catch (e) { setError(e instanceof Error ? e.message : "Microphone unavailable"); return; }
-                }
                 const SR = (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }).SpeechRecognition
                   ?? (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
                 if (SR) {
                   const rec = new SR();
-                  rec.lang = voiceLang === "km" ? "km-KH" : "en-US";
+                  let gotTranscript = false;
+                  rec.lang = voiceLang === "km" ? "km-KH" : voiceLang === "auto" ? "en-US" : "en-US";
                   rec.interimResults = true;
                   rec.continuous = true;
                   rec.onresult = (ev: any) => {
                     const transcript = Array.from(ev.results).map((r: any) => r[0].transcript).join(" ");
+                    if (transcript.trim()) gotTranscript = true;
                     setResult(transcript);
                   };
                   rec.onerror = () => setRecording(false);
-                  rec.onend = () => setRecording(false);
+                  rec.onend = () => {
+                    setRecording(false);
+                    if (gotTranscript) void fetch(apiUrl("/api/usage/voice-live"), { method: "POST" }).catch(() => {});
+                  };
                   (recorder as unknown as { current: any }).current = { stop: () => rec.stop() };
                   rec.start();
                   setRecording(true);
                   return;
                 }
                 try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(stream);recorder.current=mr;recorded.current=[];mr.ondataavailable=e=>recorded.current.push(e.data);mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());void transcribe(new Blob(recorded.current,{type:mr.mimeType}));};mr.start();setRecording(true);}catch(e){setError(e instanceof Error?e.message:"Microphone unavailable");}
-              }}>{recording?"Listening…":voiceLang === "km" ? "Record Khmer (server)" : "Record"}</Button>
+              }}>{recording?"Listening…":"Record"}</Button>
               {recording && <Button variant="secondary" onClick={()=>{setRecording(false);recorder.current?.stop();}}>Stop & transcribe</Button>}
             </div>{recording && <p className="mt-3 text-sm font-medium text-brand" role="status">Recording {voiceLang === "km" ? "Khmer" : "English"}. Tap “Stop &amp; transcribe” when you finish.</p>}{sttBusy && <p className="mt-3 text-sm font-medium text-brand" role="status">Transcribing {voiceLang === "km" ? "Khmer" : "English"}. This can take a little longer while the server starts.</p>}{result && !result.startsWith("blob:") && <><textarea value={result} onChange={e=>setResult(e.target.value)} className="mt-4 min-h-32 w-full rounded-xl border p-3"/><div className="mt-2 flex flex-wrap gap-2"><Button variant="secondary" size="sm" className={`transition ${copied ? "border-emerald-500 bg-emerald-500/15 text-emerald-500" : ""}`} onClick={()=>{void navigator.clipboard.writeText(result); setCopied(true); setTimeout(()=>setCopied(false), 2000);}}>{copied ? <><Check size={14} /> Copied</> : "Copy text"}</Button><Button variant="secondary" size="sm" onClick={() => { const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Transcription</title><style>body{font:12pt Arial,sans-serif;margin:2cm;white-space:pre-wrap}</style></head><body>${result.replace(/[&<>]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))}</body></html>`; const printWindow = window.open("", "_blank"); if (!printWindow) { setError("Allow pop-ups to print or save the transcription as PDF."); return; } printWindow.document.write(doc); printWindow.document.close(); printWindow.focus(); printWindow.print(); }}>Print / Save PDF</Button></div></>}
           </Card>
@@ -647,6 +689,7 @@ function App() {
             <span className="ml-1 font-normal text-slate-400">© 2026 VstechGroup · Created by Mr.Samnang</span>
           </a>
           <div className="flex items-center gap-5">
+            <a href="/stats" className="hover:text-brand">Usage stats</a>
             <button type="button" onClick={() => setLegalModal("privacy")} className="hover:text-brand">
               Privacy
             </button>

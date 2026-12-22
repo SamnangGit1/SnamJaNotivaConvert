@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import type { FastifyPluginAsync } from "fastify";
 import { PDFDocument } from "pdf-lib";
 import sharp, { type FormatEnum } from "sharp";
+import { recordUsage } from "./usage.js";
 
 const execFileAsync = promisify(execFile);
 const DOC_SCRIPT = path.resolve(process.cwd(), "scripts", "doc_convert.py");
@@ -153,6 +154,7 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
             timeout: 120000,
           });
           const outBuf = await readFile(outPath);
+          recordUsage("conversions");
           return reply
             .header("Content-Type", MIME_MAP[targetFormat] ?? "application/octet-stream")
             .header("Content-Disposition", `attachment; filename="${outName}"`)
@@ -196,6 +198,7 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
         }
 
         const pdfBytes = await pdfDoc.save();
+        recordUsage("conversions");
         return reply
           .header("Content-Type", "application/pdf")
           .header("Content-Disposition", `attachment; filename="${outName}"`)
@@ -207,6 +210,7 @@ export const convertRoutes: FastifyPluginAsync = async (app) => {
         .toFormat(sharpFormat as keyof FormatEnum)
         .toBuffer();
 
+      recordUsage("conversions");
       return reply
         .header("Content-Type", `image/${sharpFormat}`)
         .header("Content-Disposition", `attachment; filename="${outName}"`)

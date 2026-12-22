@@ -14,6 +14,7 @@ import authRoutes from "./routes/auth.js";
 import { backgroundRoutes } from "./routes/background.js";
 import { convertRoutes } from "./routes/convert.js";
 import voiceRoutes from "./routes/voice.js";
+import { usageRoutes } from "./routes/usage.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const isDev = env.NODE_ENV === "development";
@@ -73,6 +74,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(backgroundRoutes);
   await app.register(convertRoutes);
   await app.register(voiceRoutes);
+  await app.register(usageRoutes);
 
   app.get(
     "/health",

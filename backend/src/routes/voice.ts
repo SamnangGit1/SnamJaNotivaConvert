@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync } from "fastify";
+import { recordUsage } from "./usage.js";
 import { z } from "zod";
 
 const execFileAsync = promisify(execFile);
@@ -108,6 +109,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
       if (parsed.error) {
         return reply.code(500).send({ error: parsed.error });
       }
+      recordUsage("voiceTranscriptions");
       return { text: parsed.text ?? "", language: parsed.language ?? lang };
     } catch (err) {
       app.log.error(err, "STT failed");
@@ -155,6 +157,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
         { timeout: 60000 },
       );
       const mp3Buffer = await readFile(outPath);
+      recordUsage("voiceGenerations");
       return reply
         .header("Content-Type", "audio/mpeg")
         .header("Content-Disposition", `attachment; filename="notiva-voice-${body.data.language}.mp3"`)

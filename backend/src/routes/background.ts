@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync } from "fastify";
 import sharp from "sharp";
+import { recordUsage } from "./usage.js";
 
 const execFileAsync = promisify(execFile);
 const ROUTE_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -156,6 +157,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
             ? "image/jpeg"
             : "image/png";
 
+      recordUsage("backgroundRemovals");
       return reply
         .header("Content-Type", mime)
         .header("Content-Disposition", `attachment; filename="${baseName}-no-bg.${outFormat}"`)
