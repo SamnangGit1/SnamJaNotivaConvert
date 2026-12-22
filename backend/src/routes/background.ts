@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync } from "fastify";
 import sharp from "sharp";
+import { resolvePython } from "../lib/python.js";
 import { recordUsage } from "./usage.js";
 
 const execFileAsync = promisify(execFile);
@@ -13,7 +14,7 @@ const ROUTE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BG_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/bg_remove.py");
 const BG_HEALTH_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/bg_health.py");
 const BG_WARM_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/warm_bg_model.py");
-const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
+const PYTHON = resolvePython(import.meta.url);
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 40_000_000;
 

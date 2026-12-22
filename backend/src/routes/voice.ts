@@ -5,12 +5,13 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import type { FastifyPluginAsync } from "fastify";
+import { resolvePython } from "../lib/python.js";
 import { LocalSttWorker } from "../services/localSttWorker.js";
 import { recordUsage } from "./usage.js";
 import { z } from "zod";
 
 const execFileAsync = promisify(execFile);
-const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
+const PYTHON = resolvePython(import.meta.url);
 
 const TTS_SCRIPT = path.resolve(process.cwd(), "scripts", "tts.py");
 const ROUTE_DIR = path.dirname(fileURLToPath(import.meta.url));
