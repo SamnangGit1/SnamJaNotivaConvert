@@ -48,12 +48,16 @@ def transcribe(audio_path: str, lang: str | None) -> dict:
     print(f"step=audio_decode duration_ms={int((time.perf_counter() - step_started) * 1000)}", file=sys.stderr, flush=True)
 
     step_started = time.perf_counter()
+    # Whisper's tiny multilingual model can otherwise romanize short Khmer
+    # utterances. A Khmer-script prompt nudges decoding toward the native script.
+    prompt = "សូមសរសេរជាអក្សរខ្មែរ។" if lang == "km" else None
     segments, info = get_model().transcribe(
         audio,
         language=lang,
-        beam_size=1,
+        beam_size=3,
         vad_filter=True,
-        initial_prompt=None,
+        initial_prompt=prompt,
+        condition_on_previous_text=False,
     )
     text = " ".join(segment.text.strip() for segment in segments).strip()
     print(f"step=transcribe duration_ms={int((time.perf_counter() - step_started) * 1000)}", file=sys.stderr, flush=True)

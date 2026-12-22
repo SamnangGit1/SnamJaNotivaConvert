@@ -78,6 +78,111 @@ const popularTools = [
   { from: "WEBP", to: "PNG", color: "green" },
 ];
 
+async function downloadTranscriptionPdf(text: string) {
+  const pageWidth = 1200;
+  const pageHeight = 1697;
+  const margin = 110;
+  const fontSize = 42;
+  const lineHeight = 64;
+  const maxLines = Math.floor((pageHeight - margin * 2) / lineHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = pageWidth;
+  canvas.height = pageHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser could not prepare the PDF.");
+
+  await document.fonts.ready;
+  await document.fonts.load(`${fontSize}px "Kantumruy Pro"`);
+  context.font = `${fontSize}px "Kantumruy Pro", "Noto Sans Khmer", sans-serif`;
+
+  const segmenterConstructor = (Intl as unknown as {
+    Segmenter?: new (locale: string, options: { granularity: "word" }) => {
+      segment: (input: string) => Iterable<{ segment: string }>;
+    };
+  }).Segmenter;
+  const segmenter = segmenterConstructor
+    ? new segmenterConstructor(/[\u1780-\u17ff]/.test(text) ? "km" : "en", { granularity: "word" })
+    : null;
+  const lines: string[] = [];
+  for (const paragraph of text.split(/\r?\n/)) {
+    const parts = segmenter ? Array.from(segmenter.segment(paragraph), (part) => part.segment) : paragraph.split(/(\s+)/);
+    let line = "";
+    for (const part of parts) {
+      if (line && context.measureText(line + part).width > pageWidth - margin * 2) {
+        lines.push(line.trimEnd());
+        line = part.trimStart();
+      } else {
+        line += part;
+      }
+    }
+    lines.push(line);
+  }
+
+  const pages: Uint8Array[] = [];
+  for (let start = 0; start < lines.length; start += maxLines) {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, pageWidth, pageHeight);
+    context.fillStyle = "#172033";
+    context.textBaseline = "top";
+    lines.slice(start, start + maxLines).forEach((line, index) => {
+      context.fillText(line, margin, margin + index * lineHeight);
+    });
+    const jpeg = await new Promise<Uint8Array>((resolve, reject) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return reject(new Error("Could not render the PDF page."));
+        resolve(new Uint8Array(await blob.arrayBuffer()));
+      }, "image/jpeg", 0.92);
+    });
+    pages.push(jpeg);
+  }
+
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  const offsets = [0];
+  let byteLength = 0;
+  const add = (chunk: Uint8Array) => { chunks.push(chunk); byteLength += chunk.byteLength; };
+  const addText = (value: string) => add(encoder.encode(value));
+  addText("%PDF-1.4\n");
+  const object = (id: number, content: Uint8Array) => {
+    offsets[id] = byteLength;
+    addText(`${id} 0 obj\n`);
+    add(content);
+    addText("\nendobj\n");
+  };
+  object(1, encoder.encode("<< /Type /Catalog /Pages 2 0 R >>"));
+  const pageIds = pages.map((_, index) => 3 + index * 3);
+  object(2, encoder.encode(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`));
+  pages.forEach((jpeg, index) => {
+    const pageId = pageIds[index]!;
+    const imageId = pageId + 1;
+    const contentId = pageId + 2;
+    object(pageId, encoder.encode(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im1 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+    offsets[imageId] = byteLength;
+    addText(`${imageId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pageWidth} /Height ${pageHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.byteLength} >>\nstream\n`);
+    add(jpeg);
+    addText("\nendstream\nendobj\n");
+    const contentStream = encoder.encode("q 595.28 0 0 841.89 0 0 cm /Im1 Do Q");
+    const contentPrefix = encoder.encode(`<< /Length ${contentStream.byteLength} >>\nstream\n`);
+    const contentSuffix = encoder.encode("\nendstream");
+    const content = new Uint8Array(contentPrefix.byteLength + contentStream.byteLength + contentSuffix.byteLength);
+    content.set(contentPrefix);
+    content.set(contentStream, contentPrefix.byteLength);
+    content.set(contentSuffix, contentPrefix.byteLength + contentStream.byteLength);
+    object(contentId, content);
+  });
+  const xrefOffset = byteLength;
+  addText(`xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+  const pdfBlob = new Blob(chunks, { type: "application/pdf" });
+  const url = URL.createObjectURL(pdfBlob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "notiva-transcription.pdf";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function App() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -560,7 +665,7 @@ function App() {
                 } catch (e) { setError(e instanceof Error ? e.message : "Microphone unavailable"); }
               }}>{recording ? "Recording..." : voiceLang === "km" ? "Record Khmer" : "Record"}</Button>
               {recording && <Button variant="secondary" onClick={()=>{setRecording(false);recorder.current?.stop();}}>Stop & transcribe</Button>}
-            </div>{recording && <p className="mt-3 text-sm font-medium text-brand" role="status">Recording {voiceLang === "km" ? "Khmer" : "English"}. Tap “Stop &amp; transcribe” when you finish.</p>}{sttBusy && <p className="mt-3 text-sm font-medium text-brand" role="status">Transcribing {voiceLang === "km" ? "Khmer" : "English"}. This can take a little longer while the server starts.</p>}{result && !result.startsWith("blob:") && <><textarea value={result} onChange={e=>setResult(e.target.value)} className="mt-4 min-h-32 w-full rounded-xl border p-3"/><div className="mt-2 flex flex-wrap gap-2"><Button variant="secondary" size="sm" className={`transition ${copied ? "border-emerald-500 bg-emerald-500/15 text-emerald-500" : ""}`} onClick={()=>{void navigator.clipboard.writeText(result); setCopied(true); setTimeout(()=>setCopied(false), 2000);}}>{copied ? <><Check size={14} /> Copied</> : "Copy text"}</Button><Button variant="secondary" size="sm" onClick={() => { const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Transcription</title><style>body{font:12pt Arial,sans-serif;margin:2cm;white-space:pre-wrap}</style></head><body>${result.replace(/[&<>]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))}</body></html>`; const printWindow = window.open("", "_blank"); if (!printWindow) { setError("Allow pop-ups to print or save the transcription as PDF."); return; } printWindow.document.write(doc); printWindow.document.close(); printWindow.focus(); printWindow.print(); }}>Print / Save PDF</Button></div></>}
+            </div>{recording && <p className="mt-3 text-sm font-medium text-brand" role="status">Recording {voiceLang === "km" ? "Khmer" : "English"}. Tap “Stop &amp; transcribe” when you finish.</p>}{sttBusy && <p className="mt-3 text-sm font-medium text-brand" role="status">Transcribing {voiceLang === "km" ? "Khmer" : "English"}. This can take a little longer while the server starts.</p>}{result && !result.startsWith("blob:") && <><textarea value={result} onChange={e=>setResult(e.target.value)} className="mt-4 min-h-32 w-full rounded-xl border p-3"/><div className="mt-2 flex flex-wrap gap-2"><Button variant="secondary" size="sm" className={`transition ${copied ? "border-emerald-500 bg-emerald-500/15 text-emerald-500" : ""}`} onClick={()=>{void navigator.clipboard.writeText(result); setCopied(true); setTimeout(()=>setCopied(false), 2000);}}>{copied ? <><Check size={14} /> Copied</> : "Copy text"}</Button><Button variant="secondary" size="sm" onClick={() => { setError(""); void downloadTranscriptionPdf(result).catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not download the PDF.")); }}>Download PDF</Button></div></>}
           </Card>
           <Card className="min-w-0 p-6"><p className="section-kicker">VOICE TOOLS</p><h2 className="mt-2 text-xl font-bold">Text to Speech</h2>
             <textarea value={voiceText} onChange={e=>setVoiceText(e.target.value)} placeholder="Type or paste text to speak…" className="mt-4 min-h-32 w-full rounded-xl border p-3"/>
