@@ -73,7 +73,7 @@ export class LocalSttWorker {
     this.startPromise = new Promise<void>((resolve, reject) => {
       this.resolveStart = resolve;
       this.rejectStart = reject;
-      this.startupTimer = setTimeout(() => this.fail(new Error("Local speech model startup timed out.")), 240_000);
+      this.startupTimer = setTimeout(() => this.fail(new Error("Local speech model startup timed out.")), 600_000);
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk: string) => this.readStdout(chunk));
       child.stderr.setEncoding("utf8");

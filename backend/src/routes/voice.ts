@@ -17,7 +17,9 @@ const PYTHON = resolvePython(import.meta.url);
 const TTS_SCRIPT = path.resolve(process.cwd(), "scripts", "tts.py");
 const ROUTE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STT_WORKER_SCRIPT = path.resolve(ROUTE_DIR, "../../scripts/stt_worker.py");
-const STT_TIMEOUT_MS = 240_000;
+// Local CPU transcription can take several minutes on Render's free instance,
+// especially when the Python worker has to load Whisper after a cold start.
+const STT_TIMEOUT_MS = 600_000;
 
 const VOICES = [
   { id: "en-US-AriaNeural", name: "Aria (English US)", language: "en", locale: "en-US" },

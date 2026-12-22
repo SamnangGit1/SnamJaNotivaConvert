@@ -270,7 +270,7 @@ function App() {
       form.append("language", voiceLang);
       // Multipart body parser receives language from this header.
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 250_000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 610_000);
       try {
         const response = await fetch(apiUrl("/api/voice/transcribe"), { method: "POST", headers: { "x-voice-language": voiceLang }, body: form, signal: controller.signal });
         const data = await response.json();
