@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { FastifyPluginAsync } from "fastify";
 import { resolvePython } from "../lib/python.js";
 import { LocalSttWorker } from "../services/localSttWorker.js";
+import { withPythonTask } from "../services/pythonTaskQueue.js";
 import { recordUsage } from "./usage.js";
 import { z } from "zod";
 
@@ -52,7 +53,7 @@ function extractMultipartAudio(body: Buffer, contentType: string | undefined): B
 
 async function checkPythonModule(mod: string): Promise<boolean> {
   try {
-    await execFileAsync(PYTHON, ["-c", `import ${mod}`], { timeout: 5000 });
+    await withPythonTask(() => execFileAsync(PYTHON, ["-c", `import ${mod}`], { timeout: 5000 }));
     return true;
   } catch {
     return false;
@@ -112,7 +113,13 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
     const processStartedAt = Date.now();
     try {
       await writeFile(audioPath, audioBuffer);
-      const result = await sttWorker.transcribe(audioPath, lang, STT_TIMEOUT_MS);
+      const result = await withPythonTask(async () => {
+        try {
+          return await sttWorker.transcribe(audioPath, lang, STT_TIMEOUT_MS);
+        } finally {
+          await sttWorker.close();
+        }
+      });
       app.log.info({ durationMs: Date.now() - processStartedAt, language: lang, detectedLanguage: result.language, audioDurationSeconds: result.duration }, "Local STT request completed");
       return { text: result.text, language: result.language || lang };
     } catch (err) {
@@ -150,7 +157,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
 
     try {
       await writeFile(textPath, body.data.text, "utf8");
-      const { stderr } = await execFileAsync(
+      const { stderr } = await withPythonTask(() => execFileAsync(
         PYTHON,
         [
           TTS_SCRIPT,
@@ -161,7 +168,7 @@ const voiceRoutes: FastifyPluginAsync = async (app) => {
           body.data.voice ?? "",
         ],
         { timeout: 60000 },
-      );
+      ));
       app.log.info({ durationMs: Date.now() - processStartedAt, pythonStderr: stderr.trim() }, "TTS Python process completed");
       const mp3Buffer = await readFile(outPath);
       return reply

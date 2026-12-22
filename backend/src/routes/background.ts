@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import type { FastifyPluginAsync } from "fastify";
 import sharp from "sharp";
 import { resolvePython } from "../lib/python.js";
+import { withPythonTask } from "../services/pythonTaskQueue.js";
 import { recordUsage } from "./usage.js";
 
 const execFileAsync = promisify(execFile);
@@ -63,7 +64,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/background/health", async () => {
     const startedAt = Date.now();
     try {
-      const { stdout, stderr } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 45000 });
+      const { stdout, stderr } = await withPythonTask(() => execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 45000 }));
       app.log.info({ durationMs: Date.now() - startedAt, pythonStderr: stderr.trim() }, "Background health check completed");
       return JSON.parse(stdout.trim()) as {
         available: boolean;
@@ -120,7 +121,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
 
     try {
       const healthStartedAt = Date.now();
-      const { stdout } = await execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 });
+      const { stdout } = await withPythonTask(() => execFileAsync(PYTHON, [BG_HEALTH_SCRIPT], { timeout: 15000 }));
       app.log.info({ durationMs: Date.now() - healthStartedAt }, "Background health check before removal completed");
       const status = JSON.parse(stdout.trim()) as {
         available: boolean;
@@ -135,7 +136,7 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
         // Keeps local development working and recovers services whose build did
         // not persist the model cache. Render's Blueprint preloads this at build.
         const warmStartedAt = Date.now();
-        const warmResult = await execFileAsync(PYTHON, [BG_WARM_SCRIPT], { timeout: 60000 });
+        const warmResult = await withPythonTask(() => execFileAsync(PYTHON, [BG_WARM_SCRIPT], { timeout: 60000 }));
         app.log.info({ durationMs: Date.now() - warmStartedAt, pythonStderr: warmResult.stderr.trim() }, "Background model warm-up completed");
       }
     } catch (err) {
@@ -158,9 +159,9 @@ export const backgroundRoutes: FastifyPluginAsync = async (app) => {
     try {
       await writeFile(inPath, file);
       const processStartedAt = Date.now();
-      const processResult = await execFileAsync(PYTHON, [BG_SCRIPT, inPath, outPath, outFormat, /^#[0-9a-f]{6}$/i.test(bgColor) ? bgColor : "#ffffff"], {
+      const processResult = await withPythonTask(() => execFileAsync(PYTHON, [BG_SCRIPT, inPath, outPath, outFormat, /^#[0-9a-f]{6}$/i.test(bgColor) ? bgColor : "#ffffff"], {
         timeout: 120000,
-      });
+      }));
       app.log.info({ durationMs: Date.now() - processStartedAt, totalDurationMs: Date.now() - requestStartedAt, pythonStderr: processResult.stderr.trim() }, "Background removal completed");
       const outBuf = await readFile(outPath);
       const baseName = path.basename(filename || "image").replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");

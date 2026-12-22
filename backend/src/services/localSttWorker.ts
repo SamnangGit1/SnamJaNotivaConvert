@@ -22,6 +22,7 @@ export class LocalSttWorker {
   private resolveStart: (() => void) | undefined;
   private rejectStart: ((error: Error) => void) | undefined;
   private startupTimer: NodeJS.Timeout | undefined;
+  private stopping = false;
   private stdoutBuffer = "";
   private nextId = 1;
   private queue: Promise<void> = Promise.resolve();
@@ -45,8 +46,22 @@ export class LocalSttWorker {
     return job;
   }
 
-  close(): void {
-    this.child?.kill();
+  async close(): Promise<void> {
+    const child = this.child;
+    if (!child) return;
+    this.stopping = true;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        child.kill();
+        resolve();
+      }, 5_000);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      child.kill();
+    });
+    this.stopping = false;
   }
 
   private start(): Promise<void> {
@@ -150,6 +165,6 @@ export class LocalSttWorker {
     this.pending.clear();
     this.child = undefined;
     this.startPromise = undefined;
-    this.logger.error({ err: error }, "Local STT worker failed");
+    if (!this.stopping) this.logger.error({ err: error }, "Local STT worker failed");
   }
 }
